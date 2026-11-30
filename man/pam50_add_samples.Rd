@@ -37,15 +37,17 @@ for Zhao, a \code{subtype_col}).}
 \item{new_samples}{Sample sheet for the new samples (same columns as
 \code{reference_samples}).}
 
-\item{reference_calls}{Optional pre-computed calls for the reference cohort (a
-data frame as returned in \code{pam50_subtype()$calls}). If \code{NULL}, computed once
-with the same settings.}
+\item{reference_calls}{Optional pre-computed calls for the reference cohort:
+either \code{pam50_subtype()$calls} (native column names) or a \code{pam50_calls.tsv}
+from \code{\link[=pam50_run]{pam50_run()}} read with the sample id as row names (clean names; any
+sample-metadata columns are ignored). If \code{NULL}, computed once with the same
+settings.}
 
 \item{subtype_col, zhao, calibration, collapse, id_col, map_symbols}{Passed to
 \code{\link[=pam50_subtype]{pam50_subtype()}}; the defaults match it (Zhao on when \code{subtype_col} is given).}
 
 \item{claudin_low}{Logical; also recall claudin-low incrementally (adds a
-\code{Call_CLOW} column). Slow (a clustering per new sample). Default \code{FALSE}.}
+\code{call_clow} column). Slow (a clustering per new sample). Default \code{FALSE}.}
 
 \item{layer}{For SE/AnnData/h5ad inputs, the assay/layer to use (see
 \code{\link[=pam50_subtype]{pam50_subtype()}}).}
@@ -57,8 +59,13 @@ pcrIDs, and/or NCBI Entrez IDs; see \code{\link[=pam50_subtype]{pam50_subtype()}
 }
 \value{
 A data frame of calls for the full cohort: the reference calls
-(unchanged) followed by one row per new sample, with a logical \code{added} column
-(\code{FALSE} = reference, \code{TRUE} = newly added).
+(unchanged) followed by one row per new sample, under the same clean, unique
+column names as \code{\link[=pam50_run]{pam50_run()}}'s \code{pam50_calls.tsv} (\code{score_basal}..
+\code{score_normal}, \code{call}, \code{confidence}, \code{ror_s}, \code{ror_s_group},
+\code{proliferation_score}, \code{ror_p}, \code{ror_p_group}, \code{er_signature},
+\code{her2_signature}, plus \code{call_clow}, \code{silhouette_width}, \code{sil_width_bin} with
+\code{claudin_low = TRUE}), then a logical \code{added} column (\code{FALSE} = reference,
+\code{TRUE} = newly added). Row names are the sample ids.
 }
 \description{
 Calls each new sample against the reference cohort plus \emph{only that sample},
@@ -69,7 +76,8 @@ sample is recalled individually against the stable reference.
 }
 \details{
 By default this returns PAM50 subtype calls + scores. Set \code{claudin_low = TRUE}
-to also recall claudin-low one sample at a time (adds a \code{Call_CLOW} column) —
+to also recall claudin-low one sample at a time (adds \code{call_clow},
+\code{silhouette_width} and \code{sil_width_bin} columns) —
 claudin-low is whole-cohort clustering and therefore cohort-dependent too, so
 prior CLOW assignments are likewise held fixed. This is much slower (a full
 intrinsic clustering per new sample) and requires \code{new_expr}/\code{reference_expr}
