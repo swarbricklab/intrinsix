@@ -14,7 +14,8 @@
 #' sample is recalled individually against the stable reference.
 #'
 #' By default this returns PAM50 subtype calls + scores. Set `claudin_low = TRUE`
-#' to also recall claudin-low one sample at a time (adds a `Call_CLOW` column) —
+#' to also recall claudin-low one sample at a time (adds `call_clow`,
+#' `silhouette_width` and `sil_width_bin` columns) —
 #' claudin-low is whole-cohort clustering and therefore cohort-dependent too, so
 #' prior CLOW assignments are likewise held fixed. This is much slower (a full
 #' intrinsic clustering per new sample) and requires `new_expr`/`reference_expr`
@@ -31,11 +32,13 @@
 #'   [pam50_subtype()]).
 #' @param new_samples Sample sheet for the new samples (same columns as
 #'   `reference_samples`).
-#' @param reference_calls Optional pre-computed calls for the reference cohort (a
-#'   data frame as returned in `pam50_subtype()$calls`). If `NULL`, computed once
-#'   with the same settings.
+#' @param reference_calls Optional pre-computed calls for the reference cohort:
+#'   either `pam50_subtype()$calls` (native column names) or a `pam50_calls.tsv`
+#'   from [pam50_run()] read with the sample id as row names (clean names; any
+#'   sample-metadata columns are ignored). If `NULL`, computed once with the same
+#'   settings.
 #' @param claudin_low Logical; also recall claudin-low incrementally (adds a
-#'   `Call_CLOW` column). Slow (a clustering per new sample). Default `FALSE`.
+#'   `call_clow` column). Slow (a clustering per new sample). Default `FALSE`.
 #' @param gene_col,pam50_id_col,entrez_col For SE/AnnData/h5ad inputs, the
 #'   `var`/`rowData` columns giving the gene symbols, the (drift-proof) classifier
 #'   pcrIDs, and/or NCBI Entrez IDs; see [pam50_subtype()]. When `pam50_id_col` or
@@ -43,8 +46,13 @@
 #' @param subtype_col,zhao,calibration,collapse,id_col,map_symbols Passed to
 #'   [pam50_subtype()]; the defaults match it (Zhao on when `subtype_col` is given).
 #' @return A data frame of calls for the full cohort: the reference calls
-#'   (unchanged) followed by one row per new sample, with a logical `added` column
-#'   (`FALSE` = reference, `TRUE` = newly added).
+#'   (unchanged) followed by one row per new sample, under the same clean, unique
+#'   column names as [pam50_run()]'s `pam50_calls.tsv` (`score_basal`..
+#'   `score_normal`, `call`, `confidence`, `ror_s`, `ror_s_group`,
+#'   `proliferation_score`, `ror_p`, `ror_p_group`, `er_signature`,
+#'   `her2_signature`, plus `call_clow`, `silhouette_width`, `sil_width_bin` with
+#'   `claudin_low = TRUE`), then a logical `added` column (`FALSE` = reference,
+#'   `TRUE` = newly added). Row names are the sample ids.
 #' @seealso [pam50_subtype()]
 #' @export
 pam50_add_samples <- function(reference_expr, reference_samples,
@@ -114,9 +122,18 @@ pam50_add_samples <- function(reference_expr, reference_samples,
   }
   new_calls <- do.call(rbind, new_rows)
 
-  # Combine on shared columns, flag provenance.
-  shared <- intersect(colnames(reference_calls), colnames(new_calls))
-  out <- rbind(reference_calls[, shared, drop = FALSE], new_calls[, shared, drop = FALSE])
+  # Rename both to the clean, unique schema before combining: the native layout
+  # has `Her2` twice, so combining by name would drop the HER2 signature.
+  reference_calls <- .clean_calls(reference_calls)
+  new_calls <- .clean_calls(new_calls)
+  if (!identical(colnames(reference_calls), colnames(new_calls))) {
+    stop(sprintf(paste0("reference and new calls have different columns (reference: %s; ",
+                        "new: %s). Supply reference_calls computed with the same ",
+                        "settings (e.g. claudin_low)."),
+                 paste(colnames(reference_calls), collapse = ", "),
+                 paste(colnames(new_calls), collapse = ", ")), call. = FALSE)
+  }
+  out <- rbind(reference_calls, new_calls)
   out$added <- c(rep(FALSE, nrow(reference_calls)), rep(TRUE, nrow(new_calls)))
   out
 }

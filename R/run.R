@@ -147,34 +147,9 @@ pam50_run <- function(config, report = FALSE, report_html = NULL) {
   }
 
   # Clean, well-formed call table (the default, and only, tabular output). The
-  # classifier core keeps the Perou-native column names; we rename them to a
-  # unique, snake_case schema here (res$calls itself is left untouched). The first
-  # `n_core` columns are the fixed classifier block (see .classify_core); any
-  # trailing columns are the optional clustering annotations.
-  expected_native <- c(
-    "Basal", "Her2", "LumA", "LumB", "Normal", "Call", "Confidence",
-    "ROR-S (Subtype Only)", "ROR-S Group (Subtype Only)", "Proliferation Score",
-    "ROR-P (Subtype + Proliferation)", "ROR-P Group (Subtype + Proliferation)",
-    "ER", "Her2"
-  )
-  clean_names <- c(
-    "score_basal", "score_her2", "score_luma", "score_lumb", "score_normal",
-    "call", "confidence", "ror_s", "ror_s_group", "proliferation_score",
-    "ror_p", "ror_p_group", "er_signature", "her2_signature"
-  )
-  n_core <- length(expected_native)
-  if (ncol(res$calls) < n_core ||
-      !identical(colnames(res$calls)[seq_len(n_core)], expected_native)) {
-    stop("intrinsix: unexpected classifier column layout; cannot build the clean ",
-         "output. This is an internal error — please report it.", call. = FALSE)
-  }
-  scores_clean <- res$calls[, seq_len(n_core), drop = FALSE]
-  colnames(scores_clean) <- clean_names
-  if (!is.null(res$calls$Call_CLOW)) scores_clean$call_clow <- res$calls$Call_CLOW
-  if (!is.null(res$calls$silhouette_width)) {
-    scores_clean$silhouette_width <- res$calls$silhouette_width
-    scores_clean$sil_width_bin <- ifelse(res$calls$silhouette_width < 0, "Negative", "Positive")
-  }
+  # classifier core keeps the Perou-native column names; .clean_calls() renames
+  # them to a unique, snake_case schema (res$calls itself is left untouched).
+  scores_clean <- .clean_calls(res$calls)
 
   # Sample metadata inherited from obs/colData (or inputs$samples). Carry every
   # column by default; inputs$metadata_columns narrows it to an allowlist.

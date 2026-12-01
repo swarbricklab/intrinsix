@@ -1,5 +1,21 @@
 # intrinsix (development version)
 
+## `pam50_add_samples` / `intrinsix add` keep the HER2 signature
+
+* `pam50_add_samples()` (and so `intrinsix add`) dropped the HER2 signature: the
+  native classifier layout names two columns `Her2`, and combining the reference
+  and new calls by name kept only the first (the Her2 centroid score). Its output
+  now uses the same clean, unique column names as `pam50_run()`'s
+  `pam50_calls.tsv` (`call`, `score_her2`, ..., `her2_signature`, plus
+  `call_clow`, `silhouette_width`, `sil_width_bin` with `claudin_low = TRUE`),
+  followed by `added`. **Breaking:** code reading the native names (`Call`,
+  `Call_CLOW`, `Her2`, ...) from `add` output must switch to the clean names.
+* `reference_calls` may now be either `pam50_subtype()$calls` or a
+  `pam50_calls.tsv` from `intrinsix run`; metadata columns in the latter are
+  ignored. If its columns don't match the new calls (e.g. no claudin-low
+  annotations but `claudin_low = TRUE`) this is now an error instead of
+  silently dropping the extra columns.
+
 ## Cleaner, well-formed `pam50_run` output
 
 * `pam50_run()` / `intrinsix run` now writes a **single** well-formed call table,
